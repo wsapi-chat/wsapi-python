@@ -1,11 +1,14 @@
-"""Payloads as documented in openapi/wsapi-events.yml, for events that used to be rejected."""
+"""Payloads as documented in openapi/wsapi-events.yml, for events that used to be rejected or lose data."""
 
 import json
+from datetime import datetime, timezone
 
 import pytest
 
 from wsapi_client.events.factory import parse_event
+from wsapi_client.models.entities.chats.chat_mute import ChatMute
 from wsapi_client.models.events.calls.call_accept_event import CallAcceptEvent
+from wsapi_client.models.events.groups.group_event import GroupDelete, GroupLink, GroupMembershipApproval
 from wsapi_client.models.events.session import SessionLoggedErrorEvent
 
 TIME = "2025-05-19T00:51:44.816Z"
@@ -110,3 +113,81 @@ def test_message_with_omitted_fields(content, history):
 
 def test_history_sync_without_messages():
     assert parse("message_history_sync", {"chatId": IDENTITY["id"]}).messages == []
+
+
+@pytest.mark.parametrize("receipt_type", ["read", "played-self", "a_future_value"])
+def test_message_read_accepts_any_receipt_type(receipt_type):
+    event = parse(
+        "message_read",
+        {"chatId": IDENTITY["id"], "sender": SENDER, "isGroup": False, "time": TIME, "receiptType": receipt_type},
+    )
+    assert event.receipt_type == receipt_type
+
+
+def test_message_read_still_requires_a_text_receipt_type():
+    with pytest.raises(ValueError):
+        parse("message_read", {"chatId": IDENTITY["id"], "sender": SENDER, "time": TIME, "receiptType": None})
+
+
+def test_chat_muted():
+    mute = {"isMuted": True, "muteEndTime": "2025-05-20T00:51:44.816Z"}
+    event = parse("chat_setting", {"id": IDENTITY["id"], "settingType": "mute", "mute": mute})
+
+    assert event.mute.muted_end_time == datetime(2025, 5, 20, 0, 51, 44, 816000, tzinfo=timezone.utc)
+    assert set(event.mute.model_dump(by_alias=True)) == set(mute)
+
+
+def parse_group(change):
+    return parse("group", {"id": "1234567890-1234567890@g.us", "sender": SENDER, "timestamp": TIME, **change})
+
+
+def test_group_link():
+    link = {
+        "type": "sub_group",
+        "groupId": "9876543210-9876543210@g.us",
+        "groupName": "New Subgroup",
+        "isAnnouncementGroup": False,
+    }
+    event = parse_group({"link": link})
+
+    assert event.link.type == event.link.group_type == "sub_group"
+    assert event.link.group_id == event.link.group.id == "9876543210-9876543210@g.us"
+    assert event.link.group_name == "New Subgroup"
+    assert event.link.is_announcement_group is False
+    assert event.link.model_dump(by_alias=True) == link
+
+
+def test_group_unlink():
+    unlink = {"type": "sub_group", "reason": "unlink_group", "groupId": "9876543210-9876543210@g.us"}
+    event = parse_group({"unlink": unlink})
+
+    assert event.unlink.type == event.unlink.group_type == "sub_group"
+    assert event.unlink.reason == "unlink_group"
+    assert event.unlink.group_id == event.unlink.group.id == "9876543210-9876543210@g.us"
+    assert event.unlink.model_dump(by_alias=True) == unlink
+
+
+@pytest.mark.parametrize("required", [True, False])
+def test_group_membership_approval(required):
+    event = parse_group({"membershipApproval": {"isRequired": required}})
+    assert event.membership_approval.is_join_approval_required is required
+    assert event.membership_approval.model_dump(by_alias=True) == {"isRequired": required}
+
+
+def test_group_delete():
+    event = parse_group({"delete": {"reason": "deleted"}})
+    assert event.delete.deleted_reason == "deleted"
+    assert event.delete.model_dump(by_alias=True, exclude_none=True) == {"reason": "deleted"}
+
+
+def test_previous_names_are_still_accepted():
+    time = datetime(2025, 5, 20, tzinfo=timezone.utc)
+    for name in ("mutedEndTime", "muted_end_time"):
+        assert ChatMute(**{"isMuted": True, name: time}).muted_end_time == time
+    for name in ("isJoinApprovalRequired", "is_join_approval_required"):
+        assert GroupMembershipApproval(**{name: True}).is_join_approval_required is True
+    for name in ("deletedReason", "deleted_reason"):
+        assert GroupDelete(**{name: "r"}).deleted_reason == "r"
+    for name in ("groupType", "group_type"):
+        assert GroupLink(**{name: "sub_group"}).type == "sub_group"
+    assert GroupLink().group is None

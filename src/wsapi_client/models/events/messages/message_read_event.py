@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import List, Literal, Optional
+from typing import List, Literal, Optional, Union
 
 from pydantic import ConfigDict, Field
 
 from ...entities.users.sender import Sender
 from ..base_event import EventModel
 
+#: Known values, for autocompletion. The API can send others.
 ReceiptType = Literal[
     "delivered",
     "read",
@@ -30,5 +31,5 @@ class MessageReadEvent(EventModel):
     time: datetime
     is_group: Optional[bool] = Field(default=None, alias="isGroup")
     message_sender: Optional[Sender] = Field(default=None, alias="messageSender")
-    receipt_type: ReceiptType = Field(alias="receiptType")
+    receipt_type: Union[ReceiptType, str] = Field(alias="receiptType")
     message_ids: Optional[List[str]] = Field(default=None, alias="messageIds")

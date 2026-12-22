@@ -21,14 +21,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-Typed events that required fields the API does not send, or expected another type, failed to parse. They now match `openapi/wsapi-events.yml`:
+Typed events that required fields the API does not send, or expected another type, failed to parse. Other fields were always `None` because the model used a different name. Every field documented in `openapi/wsapi-events.yml` is now read:
 
 - `login_error`: the payload has `id`, not `deviceId`, so every event of this type failed. `SessionLoggedErrorEvent` now has `id`; reading `device_id` and building the model with `device_id` or `deviceId` still work. Serializing the model now writes `id`.
 - `call_accept` and `call_terminate`: `caller` is an identity object, so every event of these types failed. `CallAcceptEvent.caller` and `CallTerminateEvent.caller` are now an `Identity` (`id`, `lid`, `phone`, `device`), as in `CallOfferEvent`. Building the model with a string still works and sets `caller.id`; code that reads `caller` as a string must use `caller.id`.
 - `message_delete`: `sender_name` and `is_from_me` are not sent and are now optional. `is_deleted_for_me`, `is_deleted_for_all` and `is_status` are omitted by the API when false, and now default to `False`.
 - `message`, also inside `message_history_sync`: pinned messages (`pin.is_from_me` is not sent) and replies to a message that was not forwarded (`reply_to.is_forwarded` is omitted when false) failed. `reply_to.id`, `reply_to.sender`, `media.id`, `edit.original_message_id` and `edit.original_message_time` are now optional, and `media.file_length` defaults to `0`.
 - `message_history_sync`: `messages` defaults to an empty list.
-- `chat_setting`: `pin.id` is not sent and is now optional.
+- `message_read`: `receipt_type` accepts any string, so a value the SDK does not know no longer makes the event fail. `ReceiptType` still lists the known values.
+- `chat_setting`: `pin.id` is not sent and is now optional. `mute.muted_end_time` is now read from `muteEndTime`; it was always `None`.
+- `group`: these fields were always `None`:
+  - `link` now has `type`, `group_id`, `group_name` and `is_announcement_group`, and `unlink` has `type`, `reason` and `group_id`. The previous `group_type` and `group` can still be read, as `type` and as an `Identity` with only `id`, but they are no longer model fields: they are not serialized, and `group` is ignored when building the model.
+  - `membership_approval.is_join_approval_required` is now read from `isRequired`, and `delete.deleted_reason` from `reason`.
+- `mute.muted_end_time`, `membership_approval.is_join_approval_required` and `delete.deleted_reason` keep their Python names and still accept the previous JSON names; serializing with `by_alias=True` now writes the names the API uses.
 
 ## [3.2.0] - 2026-11-25
 
