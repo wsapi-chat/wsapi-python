@@ -11,6 +11,6 @@ class MessageReplyTo(BaseModel):
     text: Optional[str] = None
     model_config = ConfigDict(populate_by_name=True)
 
-    id: str
-    sender: Sender
-    is_forwarded: bool = Field(alias="isForwarded")
+    id: Optional[str] = None
+    sender: Optional[Sender] = None
+    is_forwarded: bool = Field(default=False, alias="isForwarded")

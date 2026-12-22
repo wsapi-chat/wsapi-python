@@ -18,6 +18,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **`parse_event` no longer raises on an unknown `eventType`; it returns an `UnknownEvent`.** Before, a webhook built on the SDK answered with an error every time the API added an event type. `SSEClient.on_event` also receives these events; before, they were silently dropped. If you caught `ValueError` to skip unknown types, check `isinstance(event, UnknownEvent)` instead; if your handler has a final `else` that assumes a specific model, add that check before it. An invalid envelope, or an invalid payload of a known type, still raises as before.
 - `openapi/wsapi-events.yml` and `openapi/wsapi-api.yml` updated with the two events and the two instance fields.
 
+### Fixed
+
+Typed events that required fields the API does not send, or expected another type, failed to parse. They now match `openapi/wsapi-events.yml`:
+
+- `login_error`: the payload has `id`, not `deviceId`, so every event of this type failed. `SessionLoggedErrorEvent` now has `id`; reading `device_id` and building the model with `device_id` or `deviceId` still work. Serializing the model now writes `id`.
+- `call_accept` and `call_terminate`: `caller` is an identity object, so every event of these types failed. `CallAcceptEvent.caller` and `CallTerminateEvent.caller` are now an `Identity` (`id`, `lid`, `phone`, `device`), as in `CallOfferEvent`. Building the model with a string still works and sets `caller.id`; code that reads `caller` as a string must use `caller.id`.
+- `message_delete`: `sender_name` and `is_from_me` are not sent and are now optional. `is_deleted_for_me`, `is_deleted_for_all` and `is_status` are omitted by the API when false, and now default to `False`.
+- `message`, also inside `message_history_sync`: pinned messages (`pin.is_from_me` is not sent) and replies to a message that was not forwarded (`reply_to.is_forwarded` is omitted when false) failed. `reply_to.id`, `reply_to.sender`, `media.id`, `edit.original_message_id` and `edit.original_message_time` are now optional, and `media.file_length` defaults to `0`.
+- `message_history_sync`: `messages` defaults to an empty list.
+- `chat_setting`: `pin.id` is not sent and is now optional.
+
 ## [3.2.0] - 2026-11-25
 
 ### Added

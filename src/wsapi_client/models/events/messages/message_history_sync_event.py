@@ -11,4 +11,4 @@ class MessageHistorySyncEvent(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     chat_id: Optional[str] = Field(None, alias="chatId")
-    messages: List[MessageEvent]
+    messages: List[MessageEvent] = Field(default_factory=list)
