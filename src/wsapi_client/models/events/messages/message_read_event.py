@@ -3,9 +3,10 @@ from __future__ import annotations
 from datetime import datetime
 from typing import List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from ...entities.users.sender import Sender
+from ..base_event import EventModel
 
 ReceiptType = Literal[
     "delivered",
@@ -21,7 +22,7 @@ ReceiptType = Literal[
 ]
 
 
-class MessageReadEvent(BaseModel):
+class MessageReadEvent(EventModel):
     model_config = ConfigDict(populate_by_name=True)
 
     chat_id: str = Field(alias="chatId")

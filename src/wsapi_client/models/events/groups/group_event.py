@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ...entities.groups.group_info import Identity
 from ...entities.users.sender import Sender
+from ..base_event import EventModel
 
 
 class GroupDescription(BaseModel):
@@ -60,7 +61,7 @@ class GroupDelete(BaseModel):
     deleted_reason: Optional[str] = Field(None, alias="deletedReason")
 
 
-class GroupEvent(BaseModel):
+class GroupEvent(EventModel):
     model_config = ConfigDict(populate_by_name=True)
 
     id: Optional[str] = None

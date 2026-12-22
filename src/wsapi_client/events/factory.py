@@ -70,6 +70,8 @@ def parse_event(raw_json: str) -> BaseEvent:
 
     An event type this SDK version does not know is returned as an ``UnknownEvent``. An invalid envelope, or an
     invalid payload of a known type, raises ``ValueError`` (pydantic's ``ValidationError`` is a subclass).
+
+    The envelope is available as ``event.envelope`` on every event.
     """
     import json
 
@@ -91,7 +93,6 @@ def parse_event(raw_json: str) -> BaseEvent:
     model = _EVENT_TYPES.get(event_type)
     payload: Any = UnknownEvent.model_validate(obj) if model is None else TypeAdapter(model).validate_python(data)
 
-    # Inject base props for convenience if payload doesn't derive BaseEvent
     base_data = {
         "instanceId": obj["instanceId"],
         "receivedAt": obj["receivedAt"],
@@ -102,8 +103,6 @@ def parse_event(raw_json: str) -> BaseEvent:
 
     base = BaseEvent.model_validate(base_data)
 
-    # Attach base info dynamically
-    # For now, return the payload; callers can use base separately if needed.
-    # Future: create a wrapper type with .base and .data
+    # Exposed as payload.envelope (see EventModel)
     payload._base = base
     return payload

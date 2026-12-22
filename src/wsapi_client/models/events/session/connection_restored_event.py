@@ -2,10 +2,12 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
+
+from ..base_event import EventModel
 
 
-class ConnectionRestoredEvent(BaseModel):
+class ConnectionRestoredEvent(EventModel):
     """Event emitted when the connection is back, only after a ``connection_lost`` event.
 
     It is not emitted if the instance is unpaired during the outage; ``logged_out`` ends the outage instead.

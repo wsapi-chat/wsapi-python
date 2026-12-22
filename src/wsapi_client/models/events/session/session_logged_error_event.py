@@ -1,9 +1,11 @@
 from __future__ import annotations
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, ConfigDict, Field
+
+from ..base_event import EventModel
 
 
-class SessionLoggedErrorEvent(BaseModel):
+class SessionLoggedErrorEvent(EventModel):
     model_config = ConfigDict(populate_by_name=True)
 
     id: str = Field(validation_alias=AliasChoices("id", "deviceId", "device_id"))

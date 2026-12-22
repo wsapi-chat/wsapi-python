@@ -3,12 +3,13 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from ...entities.users.sender import Sender
+from ..base_event import EventModel
 
 
-class MessageDeleteEvent(BaseModel):
+class MessageDeleteEvent(EventModel):
     model_config = ConfigDict(populate_by_name=True)
 
     id: str

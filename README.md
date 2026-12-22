@@ -319,6 +319,25 @@ Both webhook and SSE approaches support the same event types:
 
 All events are parsed by `wsapi_client.events.factory.parse_event` which converts raw JSON into strongly-typed Python objects.
 
+### Event Envelope
+
+Every event, including `UnknownEvent`, has an `envelope` with the data common to all of them:
+
+```python
+def on_event(evt):
+    env = evt.envelope
+    print(env.event_id, env.instance_id, env.event_type, env.received_at)
+```
+
+The same event can be delivered more than once, always with the same `event_id`. Use it to discard duplicates:
+
+```python
+if already_processed(evt.envelope.event_id):  # your own storage
+    return
+```
+
+`envelope` is not a model field: `model_dump()` and `model_dump_json()` still return only the payload. It is `None` on an event model you build yourself.
+
 ### Connection Events
 
 `ConnectionLostEvent` and `ConnectionRestoredEvent` are system events: they are always delivered, regardless of the instance's event filters.
@@ -336,11 +355,9 @@ elif isinstance(evt, ConnectionRestoredEvent):
     print("Back online after", evt.connected_at - evt.disconnected_at)
 ```
 
-The same event can be delivered more than once, always with the same `eventId`. To discard duplicates, read `eventId` from the raw JSON: the webhook body, or the string passed to `SSEClient.on_raw_event`.
-
 ### Unknown Events
 
-The API can add event types before you upgrade the SDK. `parse_event` returns those as an `UnknownEvent`, and `SSEClient.on_event` receives them too. It has the envelope (`event_id`, `instance_id`, `received_at`, the original `event_type`) and `event_data` exactly as received:
+The API can add event types before you upgrade the SDK. `parse_event` returns those as an `UnknownEvent`, and `SSEClient.on_event` receives them too. Besides `envelope`, it has the same values as its own fields (`event_id`, `instance_id`, `received_at`, the original `event_type`) and `event_data` exactly as received:
 
 ```python
 from wsapi_client.models.events import UnknownEvent

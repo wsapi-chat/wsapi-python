@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from ...entities.messages.ad_referral import AdReferral
 from ...entities.messages.message_edit import MessageEdit
@@ -14,9 +14,10 @@ from ...entities.messages.message_pin import MessagePin
 from ...entities.messages.message_reaction import MessageReaction
 from ...entities.messages.message_reply_to import MessageReplyTo
 from ...entities.users.sender import Sender
+from ..base_event import EventModel
 
 
-class MessageEvent(BaseModel):
+class MessageEvent(EventModel):
     """Message event data as defined in the OpenAPI spec."""
 
     model_config = ConfigDict(populate_by_name=True)

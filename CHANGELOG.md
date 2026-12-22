@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - `connection_lost` and `connection_restored` system events: `ConnectionLostEvent` (`disconnected_at`) and `ConnectionRestoredEvent` (`disconnected_at`, `connected_at`), with the matching `EventTypes` constants. All session events can be imported from `wsapi_client.models.events.session`.
 - `UnknownEvent`, importable from `wsapi_client.models.events`: the envelope of an event whose type the SDK does not know, with the original `event_type` and the uninterpreted `event_data`.
+- `envelope` on every event returned by `parse_event` or passed to `SSEClient.on_event`, with `event_id`, `instance_id`, `event_type` and `received_at`. The API can deliver an event more than once with the same `event_id`; use it to discard duplicates. It is not a model field, so serialization does not change. Event models now extend `EventModel`, importable from `wsapi_client.models.events`.
 - `connection_status` and `connection_status_since` on `AccountInstance` and `AccountInstanceDetail`, and the `ConnectionStatuses` constants. Both are `None` when the API does not return them, and values the SDK does not know are kept as is.
 
 ### Changed

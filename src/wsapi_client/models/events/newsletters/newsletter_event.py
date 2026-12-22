@@ -2,10 +2,12 @@ from __future__ import annotations
 
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import ConfigDict
+
+from ..base_event import EventModel
 
 
-class NewsletterEvent(BaseModel):
+class NewsletterEvent(EventModel):
     model_config = ConfigDict(populate_by_name=True)
     id: Optional[str] = None
     action: Optional[str] = None
