@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from typing import List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 from ...entities.groups.group_info import Identity
 from ...entities.users.sender import Sender
+from ..base_event import EventModel
 
 
 class GroupDescription(BaseModel):
@@ -36,31 +37,62 @@ class GroupAnnounce(BaseModel):
 class GroupLink(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    group: Optional[Identity] = None
-    group_type: Optional[str] = Field(None, alias="groupType")
+    type: Optional[str] = Field(None, validation_alias=AliasChoices("type", "groupType", "group_type"))
+    group_id: Optional[str] = Field(None, alias="groupId")
+    group_name: Optional[str] = Field(None, alias="groupName")
+    is_announcement_group: Optional[bool] = Field(None, alias="isAnnouncementGroup")
+
+    @property
+    def group(self) -> Optional[Identity]:
+        """The group as an identity with only ``id``; prefer ``group_id``."""
+        return Identity(id=self.group_id) if self.group_id else None
+
+    @property
+    def group_type(self) -> Optional[str]:
+        """Same as ``type``, the name of this field up to 3.2.0."""
+        return self.type
 
 
 class GroupUnlink(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    group: Optional[Identity] = None
-    group_type: Optional[str] = Field(None, alias="groupType")
+    type: Optional[str] = Field(None, validation_alias=AliasChoices("type", "groupType", "group_type"))
+    reason: Optional[str] = None
+    group_id: Optional[str] = Field(None, alias="groupId")
+
+    @property
+    def group(self) -> Optional[Identity]:
+        """The group as an identity with only ``id``; prefer ``group_id``."""
+        return Identity(id=self.group_id) if self.group_id else None
+
+    @property
+    def group_type(self) -> Optional[str]:
+        """Same as ``type``, the name of this field up to 3.2.0."""
+        return self.type
 
 
 class GroupMembershipApproval(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    is_join_approval_required: Optional[bool] = Field(None, alias="isJoinApprovalRequired")
+    is_join_approval_required: Optional[bool] = Field(
+        None,
+        validation_alias=AliasChoices("isRequired", "isJoinApprovalRequired"),
+        serialization_alias="isRequired",
+    )
 
 
 class GroupDelete(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     deleted: Optional[bool] = None
-    deleted_reason: Optional[str] = Field(None, alias="deletedReason")
+    deleted_reason: Optional[str] = Field(
+        None,
+        validation_alias=AliasChoices("reason", "deletedReason"),
+        serialization_alias="reason",
+    )
 
 
-class GroupEvent(BaseModel):
+class GroupEvent(EventModel):
     model_config = ConfigDict(populate_by_name=True)
 
     id: Optional[str] = None

@@ -106,6 +106,10 @@ print(user.status)
 
 # Cloud Account management (not the OSS admin API)
 instances = client.account.list_instances()
+for instance in instances.items or []:
+    # status: is it paired? connection_status: is it connected to WhatsApp?
+    # connected / disconnected / unknown (could not be checked), or None (not paired or not checked yet)
+    print(instance.id, instance.status, instance.connection_status, instance.connection_status_since)
 
 # Calls (reject)
 from wsapi_client.models.requests.calls.reject_call_request import RejectCallRequest
@@ -305,7 +309,7 @@ sse.stop()
 
 Both webhook and SSE approaches support the same event types:
 
--   **Session**: `SessionLoggedInEvent`, `SessionLoggedOutEvent`, `SessionLoggedErrorEvent`
+-   **Session**: `SessionLoggedInEvent`, `SessionLoggedOutEvent`, `SessionLoggedErrorEvent`, `InitialSyncFinishedEvent`, `ConnectionLostEvent`, `ConnectionRestoredEvent`
 -   **Messages**: `MessageEvent`, `MessageDeleteEvent`, `MessageReadEvent`, `MessageStarEvent`, `MessageHistorySyncEvent`
 -   **Chats**: `ChatPresenceEvent`, `ChatSettingEvent`
 -   **Contacts**: `ContactEvent`
@@ -314,6 +318,55 @@ Both webhook and SSE approaches support the same event types:
 -   **Calls**: `CallOfferEvent`, `CallAcceptEvent`, `CallTerminateEvent`
 
 All events are parsed by `wsapi_client.events.factory.parse_event` which converts raw JSON into strongly-typed Python objects.
+
+### Event Envelope
+
+Every event, including `UnknownEvent`, has an `envelope` with the data common to all of them:
+
+```python
+def on_event(evt):
+    env = evt.envelope
+    print(env.event_id, env.instance_id, env.event_type, env.received_at)
+```
+
+The same event can be delivered more than once, always with the same `event_id`. Use it to discard duplicates:
+
+```python
+if already_processed(evt.envelope.event_id):  # your own storage
+    return
+```
+
+`envelope` is not a model field: `model_dump()` and `model_dump_json()` still return only the payload. It is `None` on an event model you build yourself.
+
+### Connection Events
+
+`ConnectionLostEvent` and `ConnectionRestoredEvent` are system events: they are always delivered, regardless of the instance's event filters.
+
+-   **`connection_lost`** → `ConnectionLostEvent` (`disconnected_at`): a paired instance has been disconnected from WhatsApp for 5 minutes in a row. Sent once per outage.
+-   **`connection_restored`** → `ConnectionRestoredEvent` (`disconnected_at`, `connected_at`): the connection is back. Sent only after a `connection_lost`.
+-   If the instance is unpaired during the outage there is no `connection_restored`: the outage ends with `logged_out` (`SessionLoggedOutEvent`).
+
+```python
+from wsapi_client.models.events.session import ConnectionLostEvent, ConnectionRestoredEvent
+
+if isinstance(evt, ConnectionLostEvent):
+    print("Disconnected since", evt.disconnected_at)
+elif isinstance(evt, ConnectionRestoredEvent):
+    print("Back online after", evt.connected_at - evt.disconnected_at)
+```
+
+### Unknown Events
+
+The API can add event types before you upgrade the SDK. `parse_event` returns those as an `UnknownEvent`, and `SSEClient.on_event` receives them too. Besides `envelope`, it has the same values as its own fields (`event_id`, `instance_id`, `received_at`, the original `event_type`) and `event_data` exactly as received:
+
+```python
+from wsapi_client.models.events import UnknownEvent
+
+if isinstance(evt, UnknownEvent):
+    print("Ignoring", evt.event_type, evt.event_data)
+```
+
+In a webhook, answer with a 2xx as for any other event. Invalid JSON, an invalid envelope, or an invalid payload of a known type still raises `ValueError` (Pydantic's `ValidationError` is a subclass). Up to 3.2.0, an unknown type also raised `ValueError`.
 
 ---
 

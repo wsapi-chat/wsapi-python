@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from ...entities.users.sender import Sender
+from ..base_event import EventModel
 
 
-class ChatPictureEvent(BaseModel):
+class ChatPictureEvent(EventModel):
     """Event for chat picture updates."""
 
     model_config = ConfigDict(populate_by_name=True)

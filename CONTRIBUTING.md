@@ -88,7 +88,7 @@ All models use Pydantic v2 with `model_config = ConfigDict(populate_by_name=True
 | New API endpoint | Add method to existing client in `src/wsapi_client/api/` |
 | New resource client | Create file in `api/`, add to `WSApiClient` in `client.py` |
 | New request/response model | Add to `models/requests/` or `models/entities/` |
-| New event type | Add model in `models/events/`, register in `events/factory.py` |
+| New event type | Add model in `models/events/` (extend `EventModel`), register in `events/factory.py` |
 | New enum/constant | Add to `models/constants/` |
 
 ## Commit Messages

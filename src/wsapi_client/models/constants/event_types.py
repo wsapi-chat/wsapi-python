@@ -7,6 +7,8 @@ class EventTypes:
     LOGIN_ERROR = "login_error"
     LOGGED_OUT = "logged_out"
     INITIAL_SYNC_FINISHED = "initial_sync_finished"
+    CONNECTION_LOST = "connection_lost"
+    CONNECTION_RESTORED = "connection_restored"
 
     # Chat events
     CHAT_PRESENCE = "chat_presence"

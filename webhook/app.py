@@ -20,6 +20,7 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 from wsapi_client.events.factory import parse_event
+from wsapi_client.models.events import UnknownEvent
 from wsapi_client.webhooks import verify_signature
 
 app = Flask(__name__)
@@ -67,11 +68,16 @@ def webhook():
             "event_type": type(event).__name__
         })
 
-        print(f"Received event: {type(event).__name__}")
+        if isinstance(event, UnknownEvent):
+            # Event type added to the API after this SDK version: acknowledge it anyway
+            print(f"Received unknown event type: {event.event_type} ({event.envelope.event_id})")
+        else:
+            print(f"Received event: {type(event).__name__} ({event.envelope.event_id})")
 
         return jsonify({
             "status": "ok",
             "event_type": type(event).__name__,
+            "event_id": event.envelope.event_id,
             "message": "Event parsed successfully"
         }), 200
 

@@ -9,9 +9,9 @@ class MessageMedia(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     media_type: str = Field(alias="mediaType")
-    id: str
+    id: Optional[str] = None
     mimetype: Optional[str] = Field(alias="mimeType", default=None)
-    file_length: int = Field(alias="fileLength")
+    file_length: int = Field(default=0, alias="fileLength")
     file_sha256: Optional[str] = Field(alias="fileSHA256", default=None)
     file_enc_sha256: Optional[str] = Field(alias="fileEncSHA256", default=None)
     media_key: Optional[str] = Field(alias="mediaKey", default=None)

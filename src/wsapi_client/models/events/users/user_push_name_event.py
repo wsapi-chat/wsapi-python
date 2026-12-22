@@ -1,9 +1,11 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
+
+from ..base_event import EventModel
 
 
-class UserPushNameEvent(BaseModel):
+class UserPushNameEvent(EventModel):
     model_config = ConfigDict(populate_by_name=True)
 
     id: str
