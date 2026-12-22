@@ -6,10 +6,13 @@ webhook events into their corresponding event models.
 """
 
 import json
+from datetime import datetime, timezone
 
 import pytest
 
 from wsapi_client.events.factory import parse_event
+from wsapi_client.models.constants.event_types import EventTypes
+from wsapi_client.models.events import BaseEvent, UnknownEvent
 from wsapi_client.models.events.calls.call_accept_event import CallAcceptEvent
 from wsapi_client.models.events.calls.call_offer_event import CallOfferEvent
 from wsapi_client.models.events.calls.call_terminate_event import CallTerminateEvent
@@ -25,10 +28,12 @@ from wsapi_client.models.events.messages.message_event import MessageEvent
 from wsapi_client.models.events.messages.message_read_event import MessageReadEvent
 from wsapi_client.models.events.messages.message_star_event import MessageStarEvent
 from wsapi_client.models.events.newsletters.newsletter_event import NewsletterEvent
+from wsapi_client.models.events.session import ConnectionLostEvent, ConnectionRestoredEvent
 from wsapi_client.models.events.session.session_logged_error_event import SessionLoggedErrorEvent
 from wsapi_client.models.events.session.session_logged_in_event import SessionLoggedInEvent
 from wsapi_client.models.events.session.session_logged_out_event import SessionLoggedOutEvent
 from wsapi_client.models.events.users.user_presence_event import UserPresenceEvent
+from wsapi_client.sse.client import SSEClient
 
 
 def make_event(event_type: str, event_data: dict) -> str:
@@ -189,6 +194,90 @@ class TestSessionEvents:
 
         assert isinstance(event, SessionLoggedErrorEvent)
         assert event.error == "connection_failed"
+
+
+class TestConnectionEvents:
+    """Tests for connection_lost and connection_restored."""
+
+    def test_parse_connection_lost_event(self):
+        event = parse_event(make_event(EventTypes.CONNECTION_LOST, {"disconnectedAt": "2026-12-22T16:03:00Z"}))
+
+        assert isinstance(event, ConnectionLostEvent)
+        assert event.disconnected_at == datetime(2026, 12, 22, 16, 3, tzinfo=timezone.utc)
+
+    def test_parse_connection_restored_event(self):
+        event = parse_event(
+            make_event(
+                EventTypes.CONNECTION_RESTORED,
+                {"disconnectedAt": "2026-12-22T16:03:00Z", "connectedAt": "2026-12-22T16:20:00Z"},
+            )
+        )
+
+        assert isinstance(event, ConnectionRestoredEvent)
+        assert event.disconnected_at == datetime(2026, 12, 22, 16, 3, tzinfo=timezone.utc)
+        assert event.connected_at == datetime(2026, 12, 22, 16, 20, tzinfo=timezone.utc)
+
+    @pytest.mark.parametrize(
+        "event_type,data",
+        [
+            ("connection_lost", {}),
+            ("connection_lost", {"disconnectedAt": "not a date"}),
+            ("connection_restored", {"disconnectedAt": "2026-12-22T16:03:00Z"}),
+        ],
+    )
+    def test_invalid_payload_raises_error(self, event_type, data):
+        with pytest.raises(ValueError):
+            parse_event(make_event(event_type, data))
+
+
+class TestUnknownEvents:
+    """Event types this SDK version does not know are returned, not raised."""
+
+    ENVELOPE = {  # noqa: RUF012
+        "eventId": "evt_1",
+        "instanceId": "ins_1",
+        "receivedAt": "2026-12-22T16:03:00Z",
+        "eventType": "brand_new_event",
+        "eventData": {"someField": {"nested": [1, None]}},
+    }
+
+    def test_keeps_envelope_and_raw_data(self):
+        event = parse_event(json.dumps(self.ENVELOPE))
+
+        assert isinstance(event, UnknownEvent)
+        assert isinstance(event, BaseEvent)
+        assert event.event_id == "evt_1"
+        assert event.instance_id == "ins_1"
+        assert event.received_at == datetime(2026, 12, 22, 16, 3, tzinfo=timezone.utc)
+        assert event.event_type == "brand_new_event"
+        assert event.event_data == {"someField": {"nested": [1, None]}}
+
+    @pytest.mark.parametrize("data", [None, "text", [1, 2], {}])
+    def test_event_data_is_not_interpreted(self, data):
+        assert parse_event(json.dumps({**self.ENVELOPE, "eventData": data})).event_data == data
+
+    @pytest.mark.parametrize(
+        "override",
+        [{"receivedAt": "not a date"}, {"instanceId": None}, {"eventType": None}, {"eventType": ""}, {"eventType": 1}],
+    )
+    def test_invalid_envelope_raises_error(self, override):
+        with pytest.raises(ValueError):
+            parse_event(json.dumps({**self.ENVELOPE, **override}))
+
+    @pytest.mark.parametrize("field", ["instanceId", "receivedAt", "eventType", "eventData"])
+    def test_missing_envelope_field_raises_error(self, field):
+        envelope = {k: v for k, v in self.ENVELOPE.items() if k != field}
+        with pytest.raises(ValueError, match="Missing required event fields"):
+            parse_event(json.dumps(envelope))
+
+    def test_sse_client_delivers_it_to_on_event(self):
+        received = []
+        client = SSEClient(api_key="k", instance_id="i")
+        client.on_event = received.append
+
+        client._emit_event(json.dumps(self.ENVELOPE))
+
+        assert [type(e) for e in received] == [UnknownEvent]
 
 
 class TestCallEvents:
@@ -438,20 +527,6 @@ class TestEventParsingErrors:
         event_json = json.dumps({"instanceId": "test", "receivedAt": "2025-01-01T12:00:00Z", "eventData": {}})
 
         with pytest.raises(ValueError, match="Missing required event fields"):
-            parse_event(event_json)
-
-    def test_unknown_event_type_raises_error(self):
-        """Test that unknown eventType raises ValueError."""
-        event_json = json.dumps(
-            {
-                "instanceId": "test",
-                "receivedAt": "2025-01-01T12:00:00Z",
-                "eventType": "unknown_event_type",
-                "eventData": {},
-            }
-        )
-
-        with pytest.raises(ValueError, match="Unknown event type"):
             parse_event(event_json)
 
     def test_invalid_json_raises_error(self):

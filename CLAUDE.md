@@ -61,7 +61,7 @@ Each resource client method has two variants:
 
 ### Event Handling
 
-Events can be received via webhooks or SSE. Both use `parse_event()` from `events/factory.py` which maps `eventType` string to the appropriate typed model class (MessageEvent, GroupEvent, etc.).
+Events can be received via webhooks or SSE. Both use `parse_event()` from `events/factory.py` which maps `eventType` string to the appropriate typed model class (MessageEvent, GroupEvent, etc.). An `eventType` that is not in the map is returned as an `UnknownEvent` with the envelope and the raw `event_data`; an invalid envelope or an invalid payload of a known type still raises.
 
 ## Testing
 

@@ -21,10 +21,13 @@ from ..models.events.messages.message_history_sync_event import MessageHistorySy
 from ..models.events.messages.message_read_event import MessageReadEvent
 from ..models.events.messages.message_star_event import MessageStarEvent
 from ..models.events.newsletters.newsletter_event import NewsletterEvent
+from ..models.events.session.connection_lost_event import ConnectionLostEvent
+from ..models.events.session.connection_restored_event import ConnectionRestoredEvent
 from ..models.events.session.initial_sync_finished_event import InitialSyncFinishedEvent
 from ..models.events.session.session_logged_error_event import SessionLoggedErrorEvent
 from ..models.events.session.session_logged_in_event import SessionLoggedInEvent
 from ..models.events.session.session_logged_out_event import SessionLoggedOutEvent
+from ..models.events.unknown_event import UnknownEvent
 from ..models.events.users.user_presence_event import UserPresenceEvent
 
 _EVENT_TYPES: Dict[str, Type[Any]] = {
@@ -33,6 +36,8 @@ _EVENT_TYPES: Dict[str, Type[Any]] = {
     "logged_out": SessionLoggedOutEvent,
     "login_error": SessionLoggedErrorEvent,
     "initial_sync_finished": InitialSyncFinishedEvent,
+    "connection_lost": ConnectionLostEvent,
+    "connection_restored": ConnectionRestoredEvent,
     # Chat events
     "chat_presence": ChatPresenceEvent,
     "chat_setting": ChatSettingEvent,
@@ -61,6 +66,11 @@ _EVENT_TYPES: Dict[str, Type[Any]] = {
 
 
 def parse_event(raw_json: str) -> BaseEvent:
+    """Parse a webhook or SSE event into its typed model.
+
+    An event type this SDK version does not know is returned as an ``UnknownEvent``. An invalid envelope, or an
+    invalid payload of a known type, raises ``ValueError`` (pydantic's ``ValidationError`` is a subclass).
+    """
     import json
 
     if not raw_json:
@@ -72,14 +82,14 @@ def parse_event(raw_json: str) -> BaseEvent:
         raise ValueError("Missing required event fields")
 
     event_type = obj["eventType"]
-    if event_type not in _EVENT_TYPES:
-        raise ValueError(f"Unknown event type: {event_type}")
+    if not isinstance(event_type, str) or not event_type:
+        raise ValueError(f"Invalid event type: {event_type!r}")
 
-    model = _EVENT_TYPES[event_type]
     data = obj["eventData"]
 
-    # Deserialize payload
-    payload = TypeAdapter(model).validate_python(data)
+    # Deserialize payload; unknown types keep it uninterpreted, next to the envelope
+    model = _EVENT_TYPES.get(event_type)
+    payload: Any = UnknownEvent.model_validate(obj) if model is None else TypeAdapter(model).validate_python(data)
 
     # Inject base props for convenience if payload doesn't derive BaseEvent
     base_data = {
@@ -95,5 +105,5 @@ def parse_event(raw_json: str) -> BaseEvent:
     # Attach base info dynamically
     # For now, return the payload; callers can use base separately if needed.
     # Future: create a wrapper type with .base and .data
-    payload._base = base  # type: ignore[attr-defined]
-    return payload  # type: ignore[return-value]
+    payload._base = base
+    return payload

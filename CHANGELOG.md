@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `connection_lost` and `connection_restored` system events: `ConnectionLostEvent` (`disconnected_at`) and `ConnectionRestoredEvent` (`disconnected_at`, `connected_at`), with the matching `EventTypes` constants. All session events can be imported from `wsapi_client.models.events.session`.
+- `UnknownEvent`, importable from `wsapi_client.models.events`: the envelope of an event whose type the SDK does not know, with the original `event_type` and the uninterpreted `event_data`.
+- `connection_status` and `connection_status_since` on `AccountInstance` and `AccountInstanceDetail`, and the `ConnectionStatuses` constants. Both are `None` when the API does not return them, and values the SDK does not know are kept as is.
+
+### Changed
+
+- **`parse_event` no longer raises on an unknown `eventType`; it returns an `UnknownEvent`.** Before, a webhook built on the SDK answered with an error every time the API added an event type. `SSEClient.on_event` also receives these events; before, they were silently dropped. If you caught `ValueError` to skip unknown types, check `isinstance(event, UnknownEvent)` instead; if your handler has a final `else` that assumes a specific model, add that check before it. An invalid envelope, or an invalid payload of a known type, still raises as before.
+- `openapi/wsapi-events.yml` and `openapi/wsapi-api.yml` updated with the two events and the two instance fields.
+
 ## [3.2.0] - 2026-11-25
 
 ### Added
